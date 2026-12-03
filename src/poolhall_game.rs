@@ -504,7 +504,7 @@ impl Game for PoolhallGame {
 
     fn draw(&mut self, scene: &mut Scene, camera: &mut Camera) {
         camera.position = self.view.eye();
-        camera.target = self.view.at;
+        camera.look_at(self.view.at);
 
         if let Some(cursor) = self.pointing {
             self.aimed_at = on_the_cloth(camera, cursor);
@@ -938,7 +938,17 @@ mod tests {
         game.draw(&mut scene, &mut camera);
 
         assert_ne!(camera.position, was, "the eye did not move");
-        assert_eq!(camera.target, Vec3::ZERO, "the table moved");
+        assert_eq!(game.view.at, Vec3::ZERO, "the table moved");
+        // and the camera is pointed at it, which is what `draw` wires up.
+        // The camera carries a direction since the engine's spec 0128, so
+        // what it looks at is read off the aim rather than off a point.
+        assert!(
+            camera
+                .aim()
+                .distance((game.view.at - camera.position).normalize())
+                < 1e-5,
+            "the camera is not looking at the table"
+        );
         assert!(
             (camera.position.length() - was.length()).abs() < 1e-2,
             "it walked towards the table"
@@ -966,7 +976,7 @@ mod tests {
         }
         game.draw(&mut scene, &mut camera);
 
-        assert_ne!(camera.target, Vec3::ZERO, "the arrows did not slide");
+        assert_ne!(game.view.at, Vec3::ZERO, "the arrows did not slide");
         assert_eq!(game.tip, Vec2::ZERO, "the arrows moved the cue tip as well");
     }
 
